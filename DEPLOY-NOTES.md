@@ -5,11 +5,16 @@ from the old image restored from backup to this branch, and how to roll back.
 
 What changed in this branch, as far as the server is concerned:
 
-- Image is `node:26-slim` (Node 26 "Lithium", Active LTS), about 430 MB instead of 2.2 GB.
+- Image is `node:26-slim` (Node 26 "Lithium", Active LTS), about 320 MB instead of 2.2 GB.
   It runs as the non-root `node` user, `node index.js`, port 3000.
 - Dependencies come from the committed `package-lock.json` (`npm ci --omit=dev`),
   so a rebuild installs the same versions every time.
-- Universal Analytics is gone (`UA_TRACKING_ID` is ignored now).
+- Universal Analytics and the unused Slack/AWS logger are gone (`UA_TRACKING_ID` and
+  `SLACK_WEBHOOK` are ignored now).
+- The deprecated `request` library is gone (`npm audit --omit=dev` reports 0). Akismet
+  and the OAuth token exchange use Node's built-in `fetch`. Akismet is now called over
+  HTTPS (the old package used plain HTTP). **An invalid Akismet key now makes comment
+  posts fail** with an Akismet error, where it used to let every comment through unchecked.
 - `docker-compose.yml` has no secrets any more. It reads them from `~/staticman/.env`
   (gitignored) through `env_file`. `.env.example` lists the names.
 - Host port is `6000` by default, overridable with `STATICMAN_HOST_PORT` in `.env`.
@@ -75,7 +80,7 @@ nano .env
   blog's `staticman.yml` (reCAPTCHA secret, OAuth secrets, etc.) has to be
   re-encrypted with `GET /v2/encrypt/<text>` against the new instance and updated
   in the `yehudab/11r` repo. With the same key, nothing changes there.
-- Any other name from step 1 (except `NODE_ENV`, `PORT`, `UA_TRACKING_ID`, and the
+- Any other name from step 1 (except `NODE_ENV`, `PORT`, `UA_TRACKING_ID`, `SLACK_WEBHOOK`, and the
   ones Node's image sets itself like `PATH`, `NODE_VERSION`, `YARN_VERSION`, `HOSTNAME`, `HOME`).
 - Optional: `STATICMAN_HOST_PORT=127.0.0.1:6000` if nginx runs on the host and proxies
   to `localhost:6000`. Docker-published ports skip ufw, so this keeps 6000 off the internet.
@@ -104,8 +109,9 @@ curl -s https://staticman.yehudab.com/      # same, through nginx
 - `GET https://staticman.yehudab.com/v2/encrypt/test` returns a base64 string
   (shows the RSA key loaded).
 - Post a test comment on the blog. Check the commit or PR shows up in `yehudab/11r`
-  (shows the new GitHub token works), and if Akismet is enabled, that it wasn't
-  rejected with `IS_SPAM` / an Akismet error (shows the new Akismet key works).
+  (shows the new GitHub token works). If Akismet is enabled, the comment going
+  through at all shows the new Akismet key is valid. An error mentioning
+  `Akismet comment-check failed ... invalid` means the key or `AKISMET_SITE` is wrong.
 - If comments go through PRs: merge one and check that the `staticman_` branch is deleted
   (webhook `POST /v1/webhook`).
 - Delete the test comment.
@@ -136,7 +142,8 @@ docker image prune
 
 ## Not verified before deploy
 
-- Real GitHub commits/PRs, Akismet and Mailgun calls: only covered by mocked tests,
-  plus a local container run against GitHub with a dummy token (returns 401 cleanly).
+- Real GitHub commits/PRs, Akismet and Mailgun calls with valid credentials: only
+  covered by mocked tests. From a local container, GitHub, the GitHub OAuth endpoint and
+  Akismet were reached over HTTPS with dummy credentials and rejected them cleanly.
 - The image was built and run on macOS (arm64). The VPS builds its own image, so
   amd64 is built there for the first time.

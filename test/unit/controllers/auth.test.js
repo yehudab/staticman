@@ -20,8 +20,9 @@ beforeEach(() => {
 
 describe('Auth controller', () => {
   describe('GitHub', () => {
-    // GitHub (Octokit) requests are mocked with fetch-mock; GitLab ones with nock
-    beforeEach(() => fetchMock.mockGlobal())
+    // GitHub API (Octokit) requests are mocked with fetch-mock; anything it
+    // doesn't match (the OAuth token request) falls through to nock
+    beforeEach(() => fetchMock.spyGlobal())
 
     test('authenticates to GitHub with the given code and returns the authenticated user', async () => {
       const mockAccessToken = 'qwertyuiop'

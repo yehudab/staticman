@@ -21,7 +21,7 @@ describe('OAuth access tokens', () => {
         access_token: accessToken
       })
 
-    oauth.requestGitHubAccessToken(code, clientId, clientSecret, redirectUri)
+    return oauth.requestGitHubAccessToken(code, clientId, clientSecret, redirectUri)
       .then(token => expect(token).toEqual(accessToken))
   })
 
@@ -45,7 +45,24 @@ describe('OAuth access tokens', () => {
         access_token: accessToken
       })
 
-    oauth.requestGitLabAccessToken(code, clientId, clientSecret, redirectUri)
+    return oauth.requestGitLabAccessToken(code, clientId, clientSecret, redirectUri)
       .then(token => expect(token).toEqual(accessToken))
+  })
+
+  test('rejects with the status code and response, without the client secret', async () => {
+    const clientSecret = 'super-secret-value'
+
+    nock(/github\.com/)
+      .post('/login/oauth/access_token')
+      .query(true)
+      .reply(401, { error: 'bad_verification_code' })
+
+    const err = await oauth.requestGitHubAccessToken('code', 'id', clientSecret, 'http://x')
+      .then(() => { throw new Error('should have rejected') }, err => err)
+
+    expect(err.statusCode).toBe(401)
+    expect(err._smErrorCode).toBe('GITHUB_AUTH_FAILED')
+    expect(err.message).toContain('bad_verification_code')
+    expect(JSON.stringify(err)).not.toContain(clientSecret)
   })
 })

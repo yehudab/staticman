@@ -105,14 +105,6 @@ const schema = {
     format: String,
     default: null,
     env: 'RSA_PRIVATE_KEY'
-  },
-  logging: {
-    slackWebhook: {
-      doc: 'Slack webhook URL to pipe log output to',
-      format: String,
-      default: null,
-      env: 'SLACK_WEBHOOK'
-    }
   }
 }
 
