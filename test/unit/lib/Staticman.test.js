@@ -3,7 +3,7 @@ const errorHandler = require('./../../../lib/ErrorHandler')
 const frontMatter = require('front-matter')
 const moment = require('moment')
 const mockHelpers = require('./../../helpers')
-const slugify = require('slug')
+const slugify = require('slug').default
 const yaml = require('js-yaml')
 const User = require('../../../lib/models/User')
 
@@ -57,9 +57,9 @@ describe('Staticman interface', () => {
       const mockImportKeyFn = jest.fn()
 
       jest.mock('node-rsa', () => {
-        return jest.fn(() => ({
+        return { NodeRSA: jest.fn(() => ({
           importKey: mockImportKeyFn
-        }))
+        })) }
       })
 
       const Staticman = require('./../../../lib/Staticman')

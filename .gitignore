@@ -9,3 +9,7 @@ config.*.json
 coverage/
 node_modules/
 staticman_key
+# Secrets for docker compose (see .env.example)
+.env
+.env.*
+!.env.example

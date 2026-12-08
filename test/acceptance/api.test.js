@@ -1,8 +1,8 @@
 const config = require('../../config')
 const githubToken = config.get('githubToken')
 const helpers = require('../helpers')
-const nock = require('nock')
-const fetchMock = require('fetch-mock')
+const nock = require('nock').default
+const fetchMock = require('fetch-mock').default
 const querystring = require('querystring')
 const request = helpers.wrappedRequest
 const sampleData = require('../helpers/sampleData')
@@ -21,7 +21,8 @@ beforeAll(done => {
 })
 
 beforeEach(() => {
-  fetchMock.reset()
+  fetchMock.hardReset()
+  fetchMock.mockGlobal()
 })
 
 afterAll(done => {
@@ -61,7 +62,7 @@ describe('Connect endpoint', () => {
     })
 
     let response = await request('/v2/connect/johndoe/foobar')
-    expect(fetchMock.done()).toBe(true)
+    expect(fetchMock.callHistory.done()).toBe(true)
     expect(response).toBe('OK!')
   })
 
@@ -101,8 +102,8 @@ describe('Connect endpoint', () => {
     try {
       await request('/v2/connect/johndoe/foobar')
     } catch (err) {
-        expect(fetchMock.done(listInvititationsUrl)).toBe(true)
-        expect(fetchMock.done(acceptInvititationsUrl)).toBe(false)
+        expect(fetchMock.callHistory.called(listInvititationsUrl)).toBe(true)
+        expect(fetchMock.callHistory.called(acceptInvititationsUrl)).toBe(false)
         expect(err.response.body).toBe('Invitation not found')
         expect(err.statusCode).toBe(404)
     }

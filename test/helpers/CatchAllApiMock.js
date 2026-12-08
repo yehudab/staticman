@@ -1,4 +1,4 @@
-const nock = require('nock')
+const nock = require('nock').default
 
 const CatchAllApiMock = function (callback) {
   this.NUM_MOCKS = 7

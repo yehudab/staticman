@@ -1,0 +1,142 @@
+# Deploy notes: Node 26 LTS + locked dependencies
+
+How to move the VPS (`~/staticman`, `docker compose`, nginx → host port 6000)
+from the old image restored from backup to this branch, and how to roll back.
+
+What changed in this branch, as far as the server is concerned:
+
+- Image is `node:26-slim` (Node 26 "Lithium", Active LTS), about 430 MB instead of 2.2 GB.
+  It runs as the non-root `node` user, `node index.js`, port 3000.
+- Dependencies come from the committed `package-lock.json` (`npm ci --omit=dev`),
+  so a rebuild installs the same versions every time.
+- Universal Analytics is gone (`UA_TRACKING_ID` is ignored now).
+- `docker-compose.yml` has no secrets any more. It reads them from `~/staticman/.env`
+  (gitignored) through `env_file`. `.env.example` lists the names.
+- Host port is `6000` by default, overridable with `STATICMAN_HOST_PORT` in `.env`.
+- `.env` used to be tracked in git (as an empty file). It's untracked now, see step 2.
+
+## 1. Back up (before touching anything)
+
+```bash
+cd ~/staticman
+docker tag staticman-staticman:latest staticman-staticman:old
+```
+
+Write down the names (not values) of the env vars the running container uses,
+so nothing is forgotten in the new `.env`:
+
+```bash
+docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(docker compose ps -q staticman)" | cut -d= -f1
+```
+
+The current `docker-compose.yml` holds the leaked secrets inline. Move it out of
+the repo, readable only by you, until the cutover is confirmed:
+
+```bash
+install -m 600 docker-compose.yml ~/docker-compose.yml.pre-lts
+```
+
+## 2. Get the code
+
+If `~/staticman` is a git checkout (adjust remote/branch name to what you pushed):
+
+```bash
+cd ~/staticman
+git checkout -- docker-compose.yml    # drop the local edits (saved in step 1)
+[ -s .env ] && mv .env ~/staticman.env.pre-lts   # git refuses to untrack a non-empty .env
+git fetch origin
+git checkout feature/node-lts-deps-8a6c2b
+git status --short                    # should be clean apart from untracked local files
+```
+
+If it isn't a git checkout, copy the branch's files over the old ones instead.
+Keep any `config.production.json` that's there: it's still read if present.
+
+## 3. Create `.env` with the rotated secrets
+
+```bash
+cd ~/staticman
+install -m 600 /dev/null .env
+cat .env.example                     # names and format reference
+nano .env
+```
+
+- `GITHUB_TOKEN`: the new token.
+- `AKISMET_API_KEY`: the new key. `AKISMET_SITE`: the blog URL.
+- `RSA_PRIVATE_KEY`: the whole PEM in double quotes, with real line breaks:
+
+  ```
+  RSA_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----
+  MIIE...
+  -----END RSA PRIVATE KEY-----"
+  ```
+
+  If you rotate the RSA key too, everything encrypted with the old key in the
+  blog's `staticman.yml` (reCAPTCHA secret, OAuth secrets, etc.) has to be
+  re-encrypted with `GET /v2/encrypt/<text>` against the new instance and updated
+  in the `yehudab/11r` repo. With the same key, nothing changes there.
+- Any other name from step 1 (except `NODE_ENV`, `PORT`, `UA_TRACKING_ID`, and the
+  ones Node's image sets itself like `PATH`, `NODE_VERSION`, `YARN_VERSION`, `HOSTNAME`, `HOME`).
+- Optional: `STATICMAN_HOST_PORT=127.0.0.1:6000` if nginx runs on the host and proxies
+  to `localhost:6000`. Docker-published ports skip ufw, so this keeps 6000 off the internet.
+  Check `proxy_pass` in the nginx site config first.
+
+Check the result without printing values:
+
+```bash
+ls -l .env                                  # -rw------- 
+docker compose config --format json | python3 -c 'import json,sys; print(sorted(json.load(sys.stdin)["services"]["staticman"]["environment"]))'
+```
+
+## 4. Build and start
+
+```bash
+docker compose build
+docker compose up -d
+docker compose ps
+docker compose logs --tail 20 staticman     # "Staticman API running on port 3000"
+curl -s localhost:6000/                     # Hello from Staticman version 3.1.0!
+curl -s https://staticman.yehudab.com/      # same, through nginx
+```
+
+## 5. Test
+
+- `GET https://staticman.yehudab.com/v2/encrypt/test` returns a base64 string
+  (shows the RSA key loaded).
+- Post a test comment on the blog. Check the commit or PR shows up in `yehudab/11r`
+  (shows the new GitHub token works), and if Akismet is enabled, that it wasn't
+  rejected with `IS_SPAM` / an Akismet error (shows the new Akismet key works).
+- If comments go through PRs: merge one and check that the `staticman_` branch is deleted
+  (webhook `POST /v1/webhook`).
+- Delete the test comment.
+
+## 6. Roll back (if anything is wrong)
+
+The old image works with the new `docker-compose.yml` and `.env`: same variable names.
+
+```bash
+cd ~/staticman
+docker compose down
+docker tag staticman-staticman:old staticman-staticman:latest
+docker compose up -d --no-build
+curl -s localhost:6000/
+```
+
+If the problem is the compose file itself, also go back to the previous commit
+(`git checkout master`, or wherever it was) and use the old compose file from
+`~/docker-compose.yml.pre-lts` with the **rotated** secrets substituted in.
+
+## 7. Clean up (once it has run fine for a few days)
+
+```bash
+shred -u ~/docker-compose.yml.pre-lts ~/staticman.env.pre-lts 2>/dev/null
+docker image rm staticman-staticman:old
+docker image prune
+```
+
+## Not verified before deploy
+
+- Real GitHub commits/PRs, Akismet and Mailgun calls: only covered by mocked tests,
+  plus a local container run against GitHub with a dummy token (returns 401 cleanly).
+- The image was built and run on macOS (arm64). The VPS builds its own image, so
+  amd64 is built there for the first time.

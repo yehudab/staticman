@@ -3,7 +3,7 @@ const sampleData = require('./../../helpers/sampleData')
 const User = require('../../../lib/models/User')
 const yaml = require('js-yaml')
 const GitHub = require('./../../../lib/GitHub')
-const fetchMock = require('fetch-mock')
+const fetchMock = require('fetch-mock').default
 const config = require('../../../config')
 
 let req
@@ -13,7 +13,8 @@ const btoa = contents => Buffer.from(contents).toString('base64')
 beforeEach(() => {
   jest.resetModules()
   jest.restoreAllMocks()
-  fetchMock.reset()
+  fetchMock.hardReset()
+  fetchMock.mockGlobal()
 
   req = mockHelpers.getMockRequest()
 })
@@ -37,7 +38,7 @@ describe('GitHub interface', () => {
 
     const githubInstance = await new GitHub(req.params)
     await githubInstance.api.repos.listInvitationsForAuthenticatedUser();
-    expect(fetchMock.done()).toBe(true)
+    expect(fetchMock.callHistory.done()).toBe(true)
   })
 
   test('authenticates with the GitHub API using an OAuth token', async () => {
@@ -56,7 +57,7 @@ describe('GitHub interface', () => {
       oauthToken: 'test-oauth-token'
     })
     await githubInstance.api.repos.listInvitationsForAuthenticatedUser();
-    expect(fetchMock.done()).toBe(true)
+    expect(fetchMock.callHistory.done()).toBe(true)
   })
 
   test('throws error if no personal access token or OAuth token is provided', async () => {
@@ -94,7 +95,7 @@ describe('GitHub interface', () => {
 
       const contents = await githubInstance.readFile(filePath)
       expect(contents).toEqual(parsedConfig)
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
 
     test('returns an error if GitHub API call errors', async () => {
@@ -125,7 +126,7 @@ describe('GitHub interface', () => {
         expect(err._smErrorCode).toEqual('GITHUB_READING_FILE')
       }
 
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
 
     test('returns an error if the config file cannot be read', async () => {
@@ -171,7 +172,7 @@ describe('GitHub interface', () => {
           expect(err.message).toBeDefined()
         }
 
-        expect(fetchMock.done()).toBe(true)
+        expect(fetchMock.callHistory.done()).toBe(true)
       })
 
     test('reads a YAML file and returns its parsed contents', async () => {
@@ -198,7 +199,7 @@ describe('GitHub interface', () => {
 
       const contents = await githubInstance.readFile(filePath)
       expect(contents).toEqual(parsedConfig)
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
 
     test('reads a YAML file and returns its parsed and raw contents if `getFullResponse` is `true`', async () => {
@@ -226,7 +227,7 @@ describe('GitHub interface', () => {
       const response = await githubInstance.readFile(filePath, true)
 
       expect(response.content).toEqual(parsedConfig)
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
 
     test('reads a JSON file and returns its parsed contents', async () => {
@@ -254,7 +255,7 @@ describe('GitHub interface', () => {
       const contents = await githubInstance.readFile(filePath)
 
       expect(contents).toEqual(parsedConfig)
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
 
     test('reads a JSON file and returns its parsed and raw contents if `getFullResponse` is `true`', async () => {
@@ -285,7 +286,7 @@ describe('GitHub interface', () => {
       const response = await githubInstance.readFile(filePath, true)
       expect(response.content).toEqual(parsedConfig)
       expect(response.file).toEqual(fileContents)
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
   })
 
@@ -320,7 +321,7 @@ describe('GitHub interface', () => {
         options.commitTitle
       )
 
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
 
     test('creates a file using the branch present in the request, if one is not provided to the method, and the default commit title', async () => {
@@ -350,7 +351,7 @@ describe('GitHub interface', () => {
         options.content
       )
 
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
 
     test('returns an error object if the save operation fails', async () => {
@@ -389,7 +390,7 @@ describe('GitHub interface', () => {
         })
       }
 
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
   })
 
@@ -470,7 +471,7 @@ describe('GitHub interface', () => {
 
       expect(data).toEqual({"id": 1})
 
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
 
     // TODO: Figure out why this works with no mocks
@@ -511,7 +512,7 @@ describe('GitHub interface', () => {
       } catch (err) {
         expect(err._smErrorCode).toEqual('GITHUB_CREATING_PR')
       }
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
   })
 
@@ -536,7 +537,7 @@ describe('GitHub interface', () => {
 
       const user = await githubInstance.getCurrentUser()
       expect(user).toEqual(new User('github', 'johndoe', 'johndoe@test.com', 'John Doe'))
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
 
     test('throws an error if unable to retrieve the current unauthenticated user', async () => {
@@ -560,7 +561,7 @@ describe('GitHub interface', () => {
       } catch (err) {
         expect(err._smErrorCode).toEqual('GITHUB_GET_USER')
       }
-      expect(fetchMock.done()).toBe(true)
+      expect(fetchMock.callHistory.done()).toBe(true)
     })
   })
 })

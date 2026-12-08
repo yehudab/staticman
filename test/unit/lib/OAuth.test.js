@@ -1,4 +1,4 @@
-const nock = require('nock')
+const nock = require('nock').default
 const oauth = require('../../../lib/OAuth')
 
 describe('OAuth access tokens', () => {

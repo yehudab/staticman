@@ -19,15 +19,6 @@ const schema = {
       env: 'AKISMET_API_KEY'
     }
   },
-  analytics: {
-    uaTrackingId: {
-      doc: 'Universal Analytics account ID.',
-      docExample: 'uaTrackingId: "UA-XXXX-XX"',
-      format: String,
-      default: null,
-      env: 'UA_TRACKING_ID'
-    }
-  },
   email: {
     apiKey: {
       doc: 'Mailgun API key to be used for email notifications. Will be overridden by a `notifications.apiKey` parameter in the site config, if one is set.',
