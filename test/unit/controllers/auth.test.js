@@ -1,7 +1,7 @@
 const auth = require('../../../controllers/auth')
 const helpers = require('./../../helpers')
-const nock = require('nock')
-const fetchMock = require('fetch-mock')
+const nock = require('nock').default
+const fetchMock = require('fetch-mock').default
 const Staticman = require('./../../../lib/Staticman')
 const User = require('../../../lib/models/User')
 
@@ -15,11 +15,15 @@ let res
 beforeEach(() => {
   req = helpers.getMockRequest()
   res = helpers.getMockResponse()
-  fetchMock.reset()
+  fetchMock.hardReset()
 })
 
 describe('Auth controller', () => {
   describe('GitHub', () => {
+    // GitHub API (Octokit) requests are mocked with fetch-mock; anything it
+    // doesn't match (the OAuth token request) falls through to nock
+    beforeEach(() => fetchMock.spyGlobal())
+
     test('authenticates to GitHub with the given code and returns the authenticated user', async () => {
       const mockAccessToken = 'qwertyuiop'
       const mockCode = '1q2w3e4r'

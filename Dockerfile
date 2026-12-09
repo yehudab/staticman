@@ -1,15 +1,17 @@
-FROM node:20.12.2
+# Node.js 26 "Lithium" is the Active LTS line (until 2027-10).
+FROM node:26-slim
 
-# Create app directory
-RUN mkdir -p /app
+ENV NODE_ENV=production
+ENV PORT=3000
 WORKDIR /app
 
-# Install app dependencies
-COPY package.json /app/
-RUN npm install
+# Install exactly the versions pinned in package-lock.json, without dev deps
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
-# Bundle app source
-COPY . /app
+# Bundle app source (see .dockerignore)
+COPY --chown=node:node . .
 
+USER node
 EXPOSE 3000
-CMD [ "npm", "start" ]
+CMD [ "node", "index.js" ]

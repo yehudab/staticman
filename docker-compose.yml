@@ -1,15 +1,14 @@
-version: '2'
 services:
   staticman:
     build: .
+    # Secrets (GITHUB_TOKEN, RSA_PRIVATE_KEY, AKISMET_API_KEY, ...) live in a
+    # gitignored .env next to this file. See .env.example for the names.
     env_file: .env
     ports:
-      - '8080:3000'
+      # Localhost only: nginx on the host proxies to 127.0.0.1:6000.
+      # Docker-published ports bypass ufw, so never publish on 0.0.0.0.
+      - '127.0.0.1:6000:3000'
     restart: unless-stopped
     environment:
       NODE_ENV: production
       PORT: 3000
-      GITHUB_TOKEN: #insert your GitHub token here
-      RSA_PRIVATE_KEY: |
-#        RSA private key to encrypt sensitive configuration parameters with.
-#        the correct format starts with "-----BEGIN RSA PRIVATE KEY-----"

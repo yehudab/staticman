@@ -3,7 +3,7 @@ const errorHandler = require('./../../../lib/ErrorHandler')
 const frontMatter = require('front-matter')
 const moment = require('moment')
 const mockHelpers = require('./../../helpers')
-const slugify = require('slug')
+const slugify = require('slug').default
 const yaml = require('js-yaml')
 const User = require('../../../lib/models/User')
 
@@ -57,9 +57,9 @@ describe('Staticman interface', () => {
       const mockImportKeyFn = jest.fn()
 
       jest.mock('node-rsa', () => {
-        return jest.fn(() => ({
+        return { NodeRSA: jest.fn(() => ({
           importKey: mockImportKeyFn
-        }))
+        })) }
       })
 
       const Staticman = require('./../../../lib/Staticman')
@@ -342,15 +342,10 @@ describe('Staticman interface', () => {
 
     test('makes a request to the Akismet API sending the correct data', async () => {
       const fields = mockHelpers.getFields()
-      const mockCheckSpamFn = jest.fn((options, callback) => {
-        callback(null, false)
-      })
-      const mockClientFn = jest.fn(options => ({
-        checkSpam: mockCheckSpamFn
-      }))
+      const mockCheckCommentFn = jest.fn(() => Promise.resolve(false))
 
-      jest.mock('akismet', () => ({
-        client: mockClientFn
+      jest.mock('./../../../lib/Akismet', () => ({
+        checkComment: mockCheckCommentFn
       }))
 
       const Staticman = require('./../../../lib/Staticman')
@@ -366,36 +361,30 @@ describe('Staticman interface', () => {
       return staticman._checkForSpam(fields).then(response => {
         expect(response).toEqual(fields)
 
-        expect(mockClientFn).toHaveBeenCalledTimes(1)
-        expect(mockClientFn.mock.calls[0][0]).toEqual({
+        expect(mockCheckCommentFn).toHaveBeenCalledTimes(1)
+        expect(mockCheckCommentFn.mock.calls[0][0]).toEqual({
           apiKey: config.get('akismet.apiKey'),
           blog: config.get('akismet.site')
         })
-
-        expect(mockCheckSpamFn).toHaveBeenCalledTimes(1)
-        expect(mockCheckSpamFn.mock.calls[0][0]).toEqual({
+        expect(mockCheckCommentFn.mock.calls[0][1]).toEqual({
+          user_ip: undefined,
+          user_agent: undefined,
           comment_type: 'comment',
           comment_author: fields.name,
           comment_author_email: fields.email,
           comment_author_url: fields.url,
           comment_content: fields.message
         })
-        expect(mockCheckSpamFn.mock.calls[0][1]).toBeInstanceOf(Function)
       })
     })
 
     test('throws an error if the Akismet API call fails', async () => {
       const akismetError = new Error('Akismet error')
       const fields = mockHelpers.getFields()
-      const mockCheckSpamFn = jest.fn((options, callback) => {
-        callback(akismetError)
-      })
-      const mockClientFn = jest.fn(options => ({
-        checkSpam: mockCheckSpamFn
-      }))
+      const mockCheckCommentFn = jest.fn(() => Promise.reject(akismetError))
 
-      jest.mock('akismet', () => ({
-        client: mockClientFn
+      jest.mock('./../../../lib/Akismet', () => ({
+        checkComment: mockCheckCommentFn
       }))
 
       const Staticman = require('./../../../lib/Staticman')
@@ -408,22 +397,15 @@ describe('Staticman interface', () => {
       mockConfig.set('akismet.content', 'message')
       staticman.siteConfig = mockConfig
 
-      return staticman._checkForSpam(fields).catch(err => {
-        expect(err).toEqual(akismetError)
-      })
+      await expect(staticman._checkForSpam(fields)).rejects.toEqual(akismetError)
     })
 
     test('throws an error if the content is flagged as spam', async () => {
       const fields = mockHelpers.getFields()
-      const mockCheckSpamFn = jest.fn((options, callback) => {
-        callback(null, true)
-      })
-      const mockClientFn = jest.fn(options => ({
-        checkSpam: mockCheckSpamFn
-      }))
+      const mockCheckCommentFn = jest.fn(() => Promise.resolve(true))
 
-      jest.mock('akismet', () => ({
-        client: mockClientFn
+      jest.mock('./../../../lib/Akismet', () => ({
+        checkComment: mockCheckCommentFn
       }))
 
       const Staticman = require('./../../../lib/Staticman')
@@ -436,10 +418,8 @@ describe('Staticman interface', () => {
       mockConfig.set('akismet.content', 'message')
       staticman.siteConfig = mockConfig
 
-      return staticman._checkForSpam(fields).catch(err => {
-        expect(err).toEqual({
-          _smErrorCode: 'IS_SPAM'
-        })
+      await expect(staticman._checkForSpam(fields)).rejects.toEqual({
+        _smErrorCode: 'IS_SPAM'
       })
     })
   })

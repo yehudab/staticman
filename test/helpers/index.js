@@ -2,9 +2,9 @@ const CatchAllApiMock = require('./CatchAllApiMock')
 const cloneDeep = require('lodash/cloneDeep')
 const config = require('./../../config')
 const objectPath = require('object-path')
-const markdownTable = require('markdown-table')
-const NodeRSA = require('node-rsa')
-const request = require('request-promise')
+const { markdownTable } = require('markdown-table')
+const { NodeRSA } = require('node-rsa')
+const http = require('http')
 const sampleData = require('./sampleData')
 const SiteConfig = require('./../../siteConfig')
 const yaml = require('js-yaml')
@@ -114,12 +114,34 @@ module.exports.getUserAgent = () => {
   return 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_12_4) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.36'
 }
 
+// Requests the local test server. Uses `http` rather than `fetch`, since tests
+// mock the global `fetch` for outgoing API calls. Mimics `request-promise`:
+// resolves to the body on 2xx, otherwise rejects with
+// `{ statusCode, error: body, response: { body } }`.
 module.exports.wrappedRequest = options => {
-  const newOptions = typeof options === 'string'
-    ? `http://localhost:${config.get('port')}${options}`
-    : Object.assign({}, options, {
-      uri: `http://localhost:${config.get('port')}${options.uri}`
+  const { uri, method = 'GET', headers = {}, body } = typeof options === 'string'
+    ? { uri: options }
+    : options
+
+  return new Promise((resolve, reject) => {
+    const req = http.request(`http://localhost:${config.get('port')}${uri}`, { method, headers }, res => {
+      let data = ''
+
+      res.setEncoding('utf8')
+      res.on('data', chunk => { data += chunk })
+      res.on('end', () => {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          return resolve(data)
+        }
+
+        reject({ statusCode: res.statusCode, error: data, response: { body: data } }) // eslint-disable-line prefer-promise-reject-errors
+      })
     })
 
-  return request(newOptions)
+    req.on('error', reject)
+
+    if (body) req.write(body)
+
+    req.end()
+  })
 }

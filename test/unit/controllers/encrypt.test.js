@@ -15,10 +15,10 @@ beforeEach(() => {
   mockImportKeyFn = jest.fn()
 
   jest.mock('node-rsa', () => {
-    return jest.fn(() => ({
+    return { NodeRSA: jest.fn(() => ({
       encrypt: mockEncryptFn,
       importKey: mockImportKeyFn
-    }))
+    })) }
   })
 
   encrypt = require('./../../../controllers/encrypt')

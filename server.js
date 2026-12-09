@@ -2,7 +2,7 @@ const bodyParser = require('body-parser')
 const config = require('./config')
 const express = require('express')
 const ExpressBruteFlexible = require('rate-limiter-flexible/lib/ExpressBruteFlexible')
-const GithubWebHook = require('express-github-webhook')
+const GitHubWebhook = require('./lib/GitHubWebhook')
 const objectPath = require('object-path')
 
 class StaticmanAPI {
@@ -105,13 +105,12 @@ class StaticmanAPI {
   }
 
   initialiseWebhookHandler () {
-    const webhookHandler = GithubWebHook({
-      path: '/v1/webhook'
-    })
-
-    webhookHandler.on('pull_request', this.controllers.handlePR)
-
-    this.server.use(webhookHandler)
+    this.server.use(GitHubWebhook({
+      path: '/v1/webhook',
+      handlers: {
+        pull_request: this.controllers.handlePR
+      }
+    }))
   }
 
   requireApiVersion (versions) {
