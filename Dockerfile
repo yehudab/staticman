@@ -2,6 +2,7 @@
 FROM node:26-slim
 
 ENV NODE_ENV=production
+ENV PORT=3000
 WORKDIR /app
 
 # Install exactly the versions pinned in package-lock.json, without dev deps

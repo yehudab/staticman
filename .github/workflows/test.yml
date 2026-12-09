@@ -1,0 +1,55 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26 # Active LTS, same as the Dockerfile
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  docker:
+    name: Docker image builds and starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build -t staticman-ci .
+      - name: Start container and check GET /
+        run: |
+          # Throwaway key, only so the app can start
+          openssl genrsa -traditional -out "$RUNNER_TEMP/key.pem" 2048
+          docker run -d --name staticman-ci -p 3000:3000 \
+            -e RSA_PRIVATE_KEY="$(cat "$RUNNER_TEMP/key.pem")" \
+            -e GITHUB_TOKEN=ci-dummy-token \
+            staticman-ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:3000/ | tee /dev/stderr | grep -q '^Hello from Staticman version'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs staticman-ci
+          exit 1
+      - name: Image size
+        if: always()
+        run: docker image ls staticman-ci --format '{{.Repository}} {{.Size}}'
