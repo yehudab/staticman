@@ -16,7 +16,7 @@ To start the service:
 docker compose up -d --build
 ```
 
-The API listens on port 3000 inside the container, published on host port 6000 by default (set `STATICMAN_HOST_PORT`, e.g. `127.0.0.1:6000`, in `.env` to change it).
+The API listens on port 3000 inside the container, published on the host at `127.0.0.1:6000` only, for a reverse proxy (e.g. nginx) on the same host. Docker-published ports bypass host firewalls such as ufw, so don't publish it on all interfaces.
 
 ## Development
 

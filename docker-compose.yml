@@ -5,8 +5,9 @@ services:
     # gitignored .env next to this file. See .env.example for the names.
     env_file: .env
     ports:
-      # Host side can be overridden in .env, e.g. STATICMAN_HOST_PORT=127.0.0.1:6000
-      - '${STATICMAN_HOST_PORT:-6000}:3000'
+      # Localhost only: nginx on the host proxies to 127.0.0.1:6000.
+      # Docker-published ports bypass ufw, so never publish on 0.0.0.0.
+      - '127.0.0.1:6000:3000'
     restart: unless-stopped
     environment:
       NODE_ENV: production

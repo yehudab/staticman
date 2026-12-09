@@ -1,6 +1,6 @@
 # Deploy notes: Node 26 LTS + locked dependencies
 
-How to move the VPS (`~/staticman`, `docker compose`, nginx → host port 6000)
+How to move the VPS (`~/staticman`, `docker compose`, nginx → `127.0.0.1:6000`)
 from the old image restored from backup to this branch, and how to roll back.
 
 What changed in this branch, as far as the server is concerned:
@@ -17,7 +17,10 @@ What changed in this branch, as far as the server is concerned:
   posts fail** with an Akismet error, where it used to let every comment through unchecked.
 - `docker-compose.yml` has no secrets any more. It reads them from `~/staticman/.env`
   (gitignored) through `env_file`. `.env.example` lists the names.
-- Host port is `6000` by default, overridable with `STATICMAN_HOST_PORT` in `.env`.
+- **The port is published on localhost only: `127.0.0.1:6000:3000`** (it was `0.0.0.0:6000`,
+  reachable from the internet over IPv4 and IPv6, because Docker-published ports bypass ufw).
+  nginx (`network_mode: host`) must proxy to `http://127.0.0.1:6000`. Change its
+  `proxy_pass` for staticman.yehudab.com before or together with this cutover.
 - `.env` used to be tracked in git (as an empty file). It's untracked now, see step 2.
 
 ## 1. Back up (before touching anything)
@@ -82,9 +85,6 @@ nano .env
   in the `yehudab/11r` repo. With the same key, nothing changes there.
 - Any other name from step 1 (except `NODE_ENV`, `PORT`, `UA_TRACKING_ID`, `SLACK_WEBHOOK`, and the
   ones Node's image sets itself like `PATH`, `NODE_VERSION`, `YARN_VERSION`, `HOSTNAME`, `HOME`).
-- Optional: `STATICMAN_HOST_PORT=127.0.0.1:6000` if nginx runs on the host and proxies
-  to `localhost:6000`. Docker-published ports skip ufw, so this keeps 6000 off the internet.
-  Check `proxy_pass` in the nginx site config first.
 
 Check the result without printing values:
 
@@ -100,7 +100,8 @@ docker compose build
 docker compose up -d
 docker compose ps
 docker compose logs --tail 20 staticman     # "Staticman API running on port 3000"
-curl -s localhost:6000/                     # Hello from Staticman version 3.1.0!
+curl -s 127.0.0.1:6000/                     # Hello from Staticman version 3.1.0!
+ss -ltn | grep ':6000'                      # only 127.0.0.1:6000, no 0.0.0.0 or [::]
 curl -s https://staticman.yehudab.com/      # same, through nginx
 ```
 
@@ -125,12 +126,13 @@ cd ~/staticman
 docker compose down
 docker tag staticman-staticman:old staticman-staticman:latest
 docker compose up -d --no-build
-curl -s localhost:6000/
+curl -s 127.0.0.1:6000/
 ```
 
 If the problem is the compose file itself, also go back to the previous commit
 (`git checkout master`, or wherever it was) and use the old compose file from
 `~/docker-compose.yml.pre-lts` with the **rotated** secrets substituted in.
+Change its port line to `127.0.0.1:6000:3000` too, or 6000 is exposed to the internet again.
 
 ## 7. Clean up (once it has run fine for a few days)
 
