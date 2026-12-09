@@ -36,6 +36,34 @@ jobs:
           path: coverage/
           retention-days: 30
 
+  coverage-badge:
+    name: Publish coverage badge
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # push to the `badges` branch
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage
+          path: coverage
+      - name: Push coverage.json to the badges branch
+        run: |
+          node test/utils/coverage-summary.js --badge > "$RUNNER_TEMP/coverage.json"
+          cat "$RUNNER_TEMP/coverage.json"
+          # A branch with a single commit holding only coverage.json, read by
+          # the README badge through shields.io
+          git switch --orphan badges
+          cp "$RUNNER_TEMP/coverage.json" coverage.json
+          git add coverage.json
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Coverage badge for ${GITHUB_SHA::7}"
+          git push --force origin badges
+
   docker:
     name: Docker image builds and starts
     runs-on: ubuntu-latest
