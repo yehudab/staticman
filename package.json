@@ -60,7 +60,9 @@
       "*.js"
     ],
     "coverageReporters": [
-      "cobertura"
+      "cobertura",
+      "json-summary",
+      "text-summary"
     ],
     "moduleDirectories": [
       "node_modules",
