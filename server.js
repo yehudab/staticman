@@ -17,9 +17,6 @@ class StaticmanAPI {
     }
 
     this.server = express()
-    // Express 5 defaults to the 'simple' query parser; entries may send
-    // nested `fields[...]` / `options[...]` in the query string.
-    this.server.set('query parser', 'extended')
     this.server.use(bodyParser.json())
     this.server.use(bodyParser.urlencoded({
       extended: true
